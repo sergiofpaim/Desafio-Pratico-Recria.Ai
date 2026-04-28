@@ -74,7 +74,7 @@ async def proccess_event(event_id: str) -> None:
             )
             return
 
-        should_fail_event = random.random() < FAILURE_RATE
+        fail = random.random() < FAILURE_RATE
 
         for attempt in range(1, MAX_RETRIES + 1):
             try:
@@ -82,7 +82,7 @@ async def proccess_event(event_id: str) -> None:
                 db_session.commit()
                 await asyncio.sleep(0.05)
 
-                if should_fail_event:
+                if fail:
                     raise RuntimeError("Simulated processing failure")
 
                 event.status = EventStatus.PROCESSED
