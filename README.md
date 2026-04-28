@@ -67,7 +67,7 @@ Retorna lista paginada de eventos com:
 ## Decisões de arquitetura
 
 - **Idempotência em duas camadas**: validação de existência + constraint `UNIQUE` no banco para segurança concorrente.
-- **Separação por responsabilidade**:
+- **Separação por responsabilidade (arquitetura em camadas)**:
   - `controller/routes.py`: transporte HTTP
   - `dtos/event_dto.py`: contratos de entrada/saída (DTOs)
   - `services/event_service.py`: regras de negócio
@@ -76,7 +76,7 @@ Retorna lista paginada de eventos com:
 - **Dependency injection**: sessão de banco injetada via `Depends(get_db)`.
 - **Logs estruturados**: logs em JSON com campos padronizados (`timestamp`, `level`, `logger`, `message`) e metadados de evento.
 - **Processamento resiliente**:
-  - Simulação de falha em ~30%
+  - Simulação de falha
   - Delay de processamento
   - Até 3 tentativas com backoff incremental
   - Estado final `processed` ou `failed`
