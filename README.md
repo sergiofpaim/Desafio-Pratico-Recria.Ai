@@ -1,6 +1,6 @@
-# Mini-API Resiliente de Eventos
+# Resilient Event Mini-API
 
-API em FastAPI para recebimento de eventos com idempotência, processamento assíncrono e retry com backoff.
+FastAPI-based API for event ingestion with idempotency, asynchronous processing, and retry with backoff.
 
 ## Stack
 
@@ -11,25 +11,25 @@ API em FastAPI para recebimento de eventos com idempotência, processamento ass�
 - PostgreSQL (docker-compose)
 - Pytest
 
-## Como rodar **com** Docker Compose
+## How to run **with** Docker Compose
 
-1. Suba API + PostgreSQL:
+1. Start API + PostgreSQL:
 
 ```bash
 docker compose up --build -d
 ```
 
-2. Acesse:
+2. Access:
 
 - Swagger: `http://localhost:8000/docs`
 
-## Como rodar testes
+## Running tests
 
 ```bash
 pytest -q
 ```
 
-## Verificação de tipos (mypy)
+## Type checking (mypy)
 
 ```bash
 mypy app
@@ -48,80 +48,41 @@ Payload:
 }
 ```
 
-Comportamento:
+Behavior:
 
-- Persiste evento com status inicial `pending`.
-- Garante idempotência por `event_id` único.
-- Se duplicado, retorna o evento já existente sem novo processamento.
-- Dispara processamento assíncrono com retry.
+- Persists the event with initial status `pending`.
+- Ensures idempotency via unique `event_id`.
+- If duplicated, returns the existing event without reprocessing.
+- Triggers asynchronous processing with retry.
 
 ### GET `/events/status?limit=10&offset=0`
 
-Retorna lista paginada de eventos com:
+Returns a paginated list of events with:
 
 - `event_id`
 - `status` (`pending`, `processed`, `failed`)
 - `retries`
 - `created_at`
 
-## Decisões de arquitetura
+## Architecture decisions
 
-- **Idempotência em duas camadas**: validação de existência + constraint `UNIQUE` no banco para segurança concorrente.
-- **Separação por responsabilidade (arquitetura em camadas)**:
-  - `controller/routes.py`: transporte HTTP
-  - `dtos/event_dto.py`: contratos de entrada/saída (DTOs)
-  - `services/event_service.py`: regras de negócio
-  - `models/event.py`: persistência
-  - `infra/database.py`: conexão e sessão de banco
-- **Dependency injection**: sessão de banco injetada via `Depends(get_db)`.
-- **Logs estruturados**: logs em JSON com campos padronizados (`timestamp`, `level`, `logger`, `message`) e metadados de evento.
-- **Processamento resiliente**:
-  - Simulação de falha
-  - Delay de processamento
-  - Até 3 tentativas com backoff incremental
-  - Estado final `processed` ou `failed`
+- **Two-layer idempotency**: existence check + `UNIQUE` constraint at the database level for concurrency safety.
+- **Separation of concerns (layered architecture)**:
+  - `controller/routes.py`: HTTP transport layer
+  - `dtos/event_dto.py`: input/output contracts (DTOs)
+  - `services/event_service.py`: business logic
+  - `models/event.py`: persistence layer
+  - `infra/database.py`: database connection and session
+- **Dependency injection**: database session injected via `Depends(get_db)`.
+- **Structured logging**: JSON logs with standardized fields (`timestamp`, `level`, `logger`, `message`) and event metadata.
+- **Resilient processing**:
+  - Failure simulation
+  - Processing delay
+  - Up to 3 retry attempts with incremental backoff
+  - Final state: `processed` or `failed`
 
-## O que foi simplificado
+## What was simplified
 
-- **Sem migrations (Alembic):** o schema é criado no startup via `Base.metadata.create_all` para simplificar setup e reduzir complexidade operacional nesta entrega.
-- **Retry local por processo:** a estratégia atual atende ao requisito funcional, mas em produção real poderia evoluir para fila persistente e workers dedicados.
-- **Sem itens fora de escopo do desafio:** autenticação, deploy em cloud, CI/CD e frontend não foram implementados por decisão explícita de escopo.
-
----
-
-# OPCIONAL
-
-### Rodando sem Docker para a API
-
-1. Mantenha o PostgreSQL ativo no compose:
-
-```bash
-docker compose up -d postgres
-```
-
-2. Crie e ative um ambiente virtual:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate  # Linux/macOS
-# .venv\Scripts\activate   # Windows PowerShell
-```
-
-3. Instale as dependências:
-
-```bash
-pip install -r requirements.txt
-```
-
-4. Configure variáveis de ambiente:
-
-```bash
-cp .env.example .env  # Linux/macOS
-# copy .env.example .env  # Windows PowerShell
-```
-
-5. Rode a API localmente:
-
-```bash
-uvicorn app.main:app --reload
-```
+- **No migrations (Alembic):** schema is created at startup via `Base.metadata.create_all` to simplify setup and reduce operational complexity for this delivery.
+- **Process-local retry:** current strategy meets functional requirements, but in a real production environment it could evolve to a persistent queue with dedicated workers.
+- **Out-of-scope items excluded:** authentication, cloud deployment, CI/CD, and frontend were intentionally not implemented.
